@@ -25,6 +25,7 @@ const FALLBACK_SETTINGS: ShopSettings = {
   hours: '10:30 AM – 8:30 PM',
   whatsappGreeting: 'Namaste JAY MAA VAISHNO JEWELER’S, I would like to enquire about this jewellery design:',
   qrBaseUrl: '',
+  logoUrl: '',
   dailyRates: {
     enabled: true,
     gold24k: '₹78,500 / 10g',

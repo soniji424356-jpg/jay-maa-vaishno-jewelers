@@ -19,7 +19,7 @@ export function Footer({ settings, categories, onSelectCategory, onOpenAdmin }: 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-white/10">
           <div className="md:col-span-5 space-y-4">
             <div className="flex items-center gap-2.5">
-              <RoyalEmblem className="w-7 h-7" />
+              <RoyalEmblem className="w-8 h-8 shrink-0" logoUrl={settings.logoUrl} alt={settings.shopName} />
               <span className="font-display text-xl font-semibold tracking-wide gold-gradient-text">
                 {settings.shopName}
               </span>

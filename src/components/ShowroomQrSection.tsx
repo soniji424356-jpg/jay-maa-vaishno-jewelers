@@ -120,7 +120,7 @@ export function ShowroomQrSection({ settings }: ShowroomQrSectionProps) {
               className="w-full max-w-sm rounded-2xl border border-[#D4AF37]/30 bg-[#101014] p-7 text-center"
             >
               <div className="flex items-center justify-center gap-2 mb-3">
-                <RoyalEmblem className="w-6 h-6" />
+                <RoyalEmblem className="w-7 h-7 shrink-0" logoUrl={settings.logoUrl} alt={settings.shopName} />
                 <span className="font-display text-lg font-semibold tracking-wide text-[#E6C665]">
                   {settings.shopName}
                 </span>

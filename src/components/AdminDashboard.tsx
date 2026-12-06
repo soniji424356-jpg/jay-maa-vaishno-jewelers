@@ -549,6 +549,33 @@ export function AdminDashboard({
     }
   };
 
+  const persistLogoUrl = async (nextLogoUrl: string) => {
+    setSavingSettings(true);
+    try {
+      const updatedForm = { ...settingsForm, logoUrl: nextLogoUrl };
+      setSettingsForm(updatedForm);
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(updatedForm),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast('error', data.error || 'Could not update showroom logo.');
+        return;
+      }
+      await onRefreshCatalogue();
+      showToast(
+        'success',
+        nextLogoUrl ? 'New showroom logo applied across website.' : 'Restored Royal Crown logo.'
+      );
+    } catch {
+      showToast('error', 'Network error while updating logo.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
@@ -630,7 +657,7 @@ export function AdminDashboard({
         <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/25 bg-[#101014] p-7 sm:p-8 shadow-2xl">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2.5">
-              <RoyalEmblem className="w-7 h-7" />
+              <RoyalEmblem className="w-8 h-8 shrink-0" logoUrl={settings.logoUrl} alt={settings.shopName} />
               <span className="font-display text-lg font-semibold gold-gradient-text">
                 Owner Portal
               </span>
@@ -777,7 +804,7 @@ export function AdminDashboard({
       <header className="sticky top-0 z-30 bg-[#0D0D11]/95 backdrop-blur-md border-b border-[#D4AF37]/20">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <RoyalEmblem className="w-7 h-7 shrink-0" />
+            <RoyalEmblem className="w-8 h-8 shrink-0" logoUrl={settings.logoUrl} alt={settings.shopName} />
             <span className="font-display text-lg font-semibold gold-gradient-text truncate">
               Showroom Admin
             </span>
@@ -1668,6 +1695,49 @@ export function AdminDashboard({
                 <h2 className="font-display text-2xl font-semibold">Showroom &amp; WhatsApp Settings</h2>
               </div>
 
+              {/* Showroom Logo Upload / Reset */}
+              <div className="rounded-xl border border-[#D4AF37]/25 bg-[#15151B] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-14 h-14 rounded-full border border-[#D4AF37]/35 bg-[#0C0C10] flex items-center justify-center shrink-0 p-1">
+                    <RoyalEmblem
+                      className="w-full h-full"
+                      logoUrl={settingsForm.logoUrl}
+                      alt={settingsForm.shopName}
+                    />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#F6F1E7]">Showroom Logo</p>
+                    <p className="text-xs text-[#9B9488]">
+                      Upload your own shop logo from phone gallery, or keep the Royal Crown crest.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#D4AF37]/45 bg-[#D4AF37]/10 text-xs font-semibold text-[#F5E6B8] hover:bg-[#D4AF37]/20 min-h-[42px] cursor-pointer">
+                    <Camera className="w-4 h-4" />
+                    <span>{uploadingPhoto ? 'Uploading...' : 'Change Logo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={uploadingPhoto || savingSettings}
+                      onChange={(e) => handlePhotoUpload(e, (url) => { void persistLogoUrl(url); })}
+                    />
+                  </label>
+                  {settingsForm.logoUrl && (
+                    <button
+                      type="button"
+                      disabled={savingSettings}
+                      onClick={() => { void persistLogoUrl(''); }}
+                      className="px-3.5 py-2.5 rounded-lg border border-white/15 text-xs font-medium text-[#C8C0B4] hover:text-[#F6F1E7] hover:border-[#D4AF37]/50 min-h-[42px] cursor-pointer"
+                    >
+                      Use Royal Crown
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-[#C8C0B4] mb-1.5">Shop Name</label>
@@ -1754,6 +1824,32 @@ export function AdminDashboard({
                     onChange={(e) => setSettingsForm({ ...settingsForm, qrBaseUrl: e.target.value })}
                     placeholder="Leave blank to automatically use your current live website URL"
                     className="w-full h-11 px-3.5 rounded-lg bg-[#18181F] border border-white/15 text-sm text-[#F6F1E7] focus:outline-none focus:border-[#D4AF37]"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="block text-xs font-medium text-[#C8C0B4]">
+                      Google Search Verification Code (Optional)
+                    </label>
+                    <a
+                      href="https://search.google.com/search-console"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] text-[#E6C665] hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>Open Google Search Console</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                  <input
+                    type="text"
+                    value={settingsForm.googleVerificationCode || ''}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, googleVerificationCode: e.target.value })
+                    }
+                    placeholder="Paste HTML tag or code from Google Search Console"
+                    className="w-full h-11 px-3.5 rounded-lg bg-[#18181F] border border-white/15 text-sm font-mono text-[#F6F1E7] focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
               </div>

@@ -1,9 +1,31 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 
-export function RoyalEmblem({ className = 'w-8 h-8' }: { className?: string }) {
+interface RoyalEmblemProps {
+  className?: string;
+  logoUrl?: string;
+  alt?: string;
+}
+
+export function RoyalEmblem({ className = 'w-8 h-8', logoUrl, alt = 'Showroom Logo' }: RoyalEmblemProps) {
   const uid = useId().replace(/:/g, '');
   const gradId = `jmvRoyalGold-${uid}`;
   const sheenId = `jmvRoyalSheen-${uid}`;
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [logoUrl]);
+
+  if (logoUrl && !imgFailed) {
+    return (
+      <img
+        src={logoUrl}
+        alt={alt}
+        onError={() => setImgFailed(true)}
+        className={`${className} rounded-full object-cover border border-[#D4AF37]/60 bg-[#101014]`}
+      />
+    );
+  }
 
   return (
     <svg

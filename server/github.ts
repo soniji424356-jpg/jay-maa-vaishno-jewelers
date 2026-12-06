@@ -150,6 +150,9 @@ function collectSeedEntries(params: PublishGitHubParams): ZipEntry[] {
       referencedUploads.add(c.coverImage.slice('/uploads/'.length));
     }
   }
+  if (params.sanitizedStoreSnapshot.settings.logoUrl?.startsWith('/uploads/')) {
+    referencedUploads.add(params.sanitizedStoreSnapshot.settings.logoUrl.slice('/uploads/'.length));
+  }
 
   for (const filename of referencedUploads) {
     if (!/^[a-zA-Z0-9_-]+\.(jpg|png|webp)$/.test(filename)) continue;

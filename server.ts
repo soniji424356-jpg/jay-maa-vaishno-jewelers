@@ -101,6 +101,42 @@ function cleanString(value: unknown, maxLen: number): string {
   return value.trim().slice(0, maxLen);
 }
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function extractGoogleVerificationCode(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  let trimmed = raw.trim();
+  if (!trimmed) return '';
+  const metaMatch = /content\s*=\s*["']([^"']+)["']/i.exec(trimmed);
+  if (metaMatch?.[1]) {
+    trimmed = metaMatch[1].trim();
+  }
+  return /^[A-Za-z0-9_-]{8,128}$/.test(trimmed) ? trimmed : '';
+}
+
+function resolvePublicBaseUrl(req: Request, settings: ShopSettings): string {
+  if (settings.qrBaseUrl) {
+    try {
+      const parsed = new URL(settings.qrBaseUrl);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // fallback to request host
+    }
+  }
+  const proto = req.protocol === 'https' ? 'https' : 'http';
+  const host = (req.get('host') || 'localhost:3000').replace(/[^a-zA-Z0-9.:-]/g, '');
+  return `${proto}://${host}`;
+}
+
 function detectImageExtension(buf: Buffer): 'jpg' | 'png' | 'webp' | null {
   if (buf.length < 12) return null;
   // JPEG: FF D8 FF
@@ -524,6 +560,26 @@ async function startServer(): Promise<void> {
       }
     }
 
+    const rawVerification =
+      incoming.googleVerificationCode !== undefined
+        ? incoming.googleVerificationCode
+        : store.settings.googleVerificationCode || '';
+    const googleVerificationCode = cleanString(rawVerification, 300)
+      ? extractGoogleVerificationCode(rawVerification)
+      : '';
+    if (cleanString(rawVerification, 300) && !googleVerificationCode) {
+      res.status(400).json({ error: 'Invalid Google verification code or meta tag.' });
+      return;
+    }
+
+    const logoUrl = incoming.logoUrl !== undefined
+      ? cleanString(incoming.logoUrl, 500)
+      : (store.settings.logoUrl || '');
+    if (logoUrl && !isValidSafeImageUrl(logoUrl)) {
+      res.status(400).json({ error: 'Invalid logo image URL.' });
+      return;
+    }
+
     const nextSettings: ShopSettings = {
       shopName: cleanString(incoming.shopName ?? store.settings.shopName, 100) || store.settings.shopName,
       tagline: cleanString(incoming.tagline ?? store.settings.tagline, 140),
@@ -535,6 +591,8 @@ async function startServer(): Promise<void> {
       hours: cleanString(incoming.hours ?? store.settings.hours, 120),
       whatsappGreeting: cleanString(incoming.whatsappGreeting ?? store.settings.whatsappGreeting, 240),
       qrBaseUrl,
+      googleVerificationCode,
+      logoUrl,
       dailyRates: store.settings.dailyRates,
     };
 
@@ -697,6 +755,10 @@ async function startServer(): Promise<void> {
       hours: cleanString(rawSettings.hours, 120) || store.settings.hours,
       whatsappGreeting: cleanString(rawSettings.whatsappGreeting, 240) || store.settings.whatsappGreeting,
       qrBaseUrl: cleanString(rawSettings.qrBaseUrl, 300),
+      googleVerificationCode: extractGoogleVerificationCode(rawSettings.googleVerificationCode),
+      logoUrl: isValidSafeImageUrl(cleanString(rawSettings.logoUrl, 500))
+        ? cleanString(rawSettings.logoUrl, 500)
+        : '',
       dailyRates: store.settings.dailyRates,
     };
     writeStore(store);
@@ -704,6 +766,35 @@ async function startServer(): Promise<void> {
       categoriesCount: validatedCategories.length,
       productsCount: validatedProducts.length,
     });
+  });
+
+  // SEO: robots.txt and dynamic sitemap.xml for Google indexing
+  app.get('/robots.txt', (req: Request, res: Response) => {
+    const store = readStore();
+    const baseUrl = resolvePublicBaseUrl(req, store.settings);
+    res.type('text/plain').send(
+      `User-agent: *\nAllow: /\nDisallow: /api/admin/\n\nSitemap: ${baseUrl}/sitemap.xml\n`
+    );
+  });
+
+  app.get('/sitemap.xml', (req: Request, res: Response) => {
+    const store = readStore();
+    const baseUrl = resolvePublicBaseUrl(req, store.settings);
+    const urls = [
+      { loc: `${baseUrl}/`, lastmod: new Date().toISOString().slice(0, 10), priority: '1.0' },
+      ...store.products.map((p) => ({
+        loc: `${baseUrl}/?design=${encodeURIComponent(p.designCode)}`,
+        lastmod: (p.updatedAt || p.createdAt || new Date().toISOString()).slice(0, 10),
+        priority: '0.8',
+      })),
+    ];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+      .map(
+        (u) =>
+          `  <url>\n    <loc>${escapeHtmlAttr(u.loc)}</loc>\n    <lastmod>${escapeHtmlAttr(u.lastmod)}</lastmod>\n    <priority>${u.priority}</priority>\n  </url>`
+      )
+      .join('\n')}\n</urlset>\n`;
+    res.type('application/xml').send(xml);
   });
 
   // Frontend serving (Vite dev middleware in dev, static dist in production)
@@ -719,9 +810,24 @@ async function startServer(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(distDir));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(distIndex);
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req: Request, res: Response) => {
+      const store = readStore();
+      const baseUrl = resolvePublicBaseUrl(req, store.settings);
+      const canonical = escapeHtmlAttr(`${baseUrl}${req.path === '/' ? '/' : req.path}`);
+      const extraHeadTags = [
+        `<link rel="canonical" href="${canonical}" />`,
+        `<meta property="og:url" content="${canonical}" />`,
+        store.settings.googleVerificationCode
+          ? `<meta name="google-site-verification" content="${escapeHtmlAttr(store.settings.googleVerificationCode)}" />`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n    ');
+
+      let html = fs.readFileSync(distIndex, 'utf8');
+      html = html.replace('</head>', `    ${extraHeadTags}\n  </head>`);
+      res.type('html').send(html);
     });
   }
 

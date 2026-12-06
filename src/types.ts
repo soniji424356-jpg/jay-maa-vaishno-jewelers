@@ -41,6 +41,8 @@ export interface ShopSettings {
   hours: string;
   whatsappGreeting: string;
   qrBaseUrl: string;
+  googleVerificationCode?: string;
+  logoUrl?: string;
   dailyRates: DailyRates;
 }
 

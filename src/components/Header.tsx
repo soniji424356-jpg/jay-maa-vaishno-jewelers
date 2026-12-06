@@ -30,7 +30,7 @@ export function Header({ settings, onNavigateSection }: HeaderProps) {
           }}
           className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] rounded-md py-1"
         >
-          <RoyalEmblem className="w-7 h-7 shrink-0" />
+          <RoyalEmblem className="w-8 h-8 shrink-0" logoUrl={settings.logoUrl} alt={settings.shopName} />
           <span className="font-display text-lg sm:text-xl font-semibold tracking-wide gold-gradient-text">
             {settings.shopName}
           </span>
