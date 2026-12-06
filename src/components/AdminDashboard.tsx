@@ -1526,6 +1526,40 @@ export function AdminDashboard({
                 </p>
               </div>
             )}
+
+            {/* Permanent Data & 24/7 Awake Setup on Render Free Tier */}
+            <div className="rounded-2xl border border-white/10 bg-[#111116] p-5 sm:p-6 space-y-3">
+              <div className="flex items-center gap-2 text-[#E6C665]">
+                <ShieldCheck className="w-5 h-5" />
+                <h2 className="font-display text-xl font-semibold">
+                  Keep Password, Photos &amp; Website Active 24/7 (Free)
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm text-[#A8A092] leading-relaxed">
+                Render’s Free plan sleeps after 15 minutes of inactivity and resets temporary files.
+                To keep your owner password, shop number, rates, and photos saved forever:
+              </p>
+              <ol className="space-y-2 text-xs sm:text-sm text-[#C8C0B4] list-decimal list-inside leading-relaxed">
+                <li>
+                  Open your service on Render → <span className="text-[#F6F1E7] font-medium">Environment</span> → Add{' '}
+                  <code className="font-mono text-[#E6C665]">GITHUB_DATA_TOKEN</code> with your GitHub
+                  token (creates a private backup repo automatically) and optionally{' '}
+                  <code className="font-mono text-[#E6C665]">ADMIN_PASSCODE</code> for a permanent fixed password.
+                </li>
+                <li>
+                  To prevent 15-minute sleep mode, create a free monitor on{' '}
+                  <a
+                    href="https://uptimerobot.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#E6C665] underline"
+                  >
+                    UptimeRobot.com
+                  </a>{' '}
+                  every 5 minutes pointing to your live <code className="font-mono text-[#E6C665]">/api/health</code> URL.
+                </li>
+              </ol>
+            </div>
           </div>
         )}
 

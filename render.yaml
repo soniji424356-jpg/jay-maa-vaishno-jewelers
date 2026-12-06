@@ -10,3 +10,5 @@ services:
         value: 22.20.0
       - key: NODE_ENV
         value: production
+      - key: SESSION_SECRET
+        generateValue: true

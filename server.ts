@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import {
+  flushCloudSync,
   hashPassword,
+  initializeStore,
   isValidSafeImageUrl,
   readStore,
   slugify,
@@ -13,6 +15,7 @@ import {
   verifyPasswordAgainstRecord,
   writeStore,
 } from './server/store.ts';
+import { queueCloudUploadSync } from './server/cloudSync.ts';
 import { collectProjectSourceEntries, createZipBuffer } from './server/zip.ts';
 import { publishProjectToGitHub } from './server/github.ts';
 import type { Category, Product, ShopSettings } from './src/types.ts';
@@ -171,8 +174,13 @@ async function startServer(): Promise<void> {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '10mb' }));
 
-  // Ensure initial store exists on boot
-  readStore();
+  // Ensure initial store exists on boot (restores from private cloud repo if configured)
+  await initializeStore();
+
+  // Lightweight health endpoint for free uptime pingers (prevents 15-min cold sleep)
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true, timestamp: new Date().toISOString() });
+  });
 
   // Serve uploaded product images safely with path confinement
   app.get('/uploads/:filename', (req: Request, res: Response) => {
@@ -219,7 +227,7 @@ async function startServer(): Promise<void> {
   });
 
   // First-run owner password claim (locked once claimed or if ADMIN_PASSCODE is set)
-  app.post('/api/auth/setup', (req: Request, res: Response) => {
+  app.post('/api/auth/setup', async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkAuthRateLimit(clientIp)) {
       res.status(429).json({ error: 'Too many attempts. Please wait a few minutes.' });
@@ -242,6 +250,7 @@ async function startServer(): Promise<void> {
     }
     store.adminAuth = hashPassword(password);
     writeStore(store);
+    await flushCloudSync();
     res.json({ token: signToken() });
   });
 
@@ -282,7 +291,7 @@ async function startServer(): Promise<void> {
     res.json({ valid: true });
   });
 
-  app.post('/api/admin/change-password', requireAdmin, (req: Request, res: Response) => {
+  app.post('/api/admin/change-password', requireAdmin, async (req: Request, res: Response) => {
     const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
     if (envPasscode) {
       res.status(400).json({ error: 'Password is controlled by the ADMIN_PASSCODE environment secret.' });
@@ -301,11 +310,12 @@ async function startServer(): Promise<void> {
     }
     store.adminAuth = hashPassword(newPassword);
     writeStore(store);
+    await flushCloudSync();
     res.json({ ok: true });
   });
 
   // Photo upload endpoint for mobile & desktop admin
-  app.post('/api/admin/upload', requireAdmin, (req: Request, res: Response) => {
+  app.post('/api/admin/upload', requireAdmin, async (req: Request, res: Response) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
     const match = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
     if (!match) {
@@ -329,11 +339,12 @@ async function startServer(): Promise<void> {
       return;
     }
     fs.writeFileSync(targetPath, buffer);
+    await queueCloudUploadSync(filename, buffer);
     res.json({ imageUrl: `/uploads/${filename}` });
   });
 
   // Admin Products CRUD
-  app.post('/api/admin/products', requireAdmin, (req: Request, res: Response) => {
+  app.post('/api/admin/products', requireAdmin, async (req: Request, res: Response) => {
     const store = readStore();
     const designCode = cleanString(req.body?.designCode, 40).toUpperCase();
     const name = cleanString(req.body?.name, 140);
@@ -379,10 +390,11 @@ async function startServer(): Promise<void> {
 
     store.products.unshift(product);
     writeStore(store);
+    await flushCloudSync();
     res.status(201).json(product);
   });
 
-  app.put('/api/admin/products/:id', requireAdmin, (req: Request, res: Response) => {
+  app.put('/api/admin/products/:id', requireAdmin, async (req: Request, res: Response) => {
     const store = readStore();
     const idx = store.products.findIndex((p) => p.id === req.params.id);
     if (idx === -1) {
@@ -438,10 +450,11 @@ async function startServer(): Promise<void> {
 
     store.products[idx] = updated;
     writeStore(store);
+    await flushCloudSync();
     res.json(updated);
   });
 
-  app.delete('/api/admin/products/:id', requireAdmin, (req: Request, res: Response) => {
+  app.delete('/api/admin/products/:id', requireAdmin, async (req: Request, res: Response) => {
     const store = readStore();
     const idx = store.products.findIndex((p) => p.id === req.params.id);
     if (idx === -1) {
@@ -450,11 +463,12 @@ async function startServer(): Promise<void> {
     }
     store.products.splice(idx, 1);
     writeStore(store);
+    await flushCloudSync();
     res.json({ ok: true });
   });
 
   // Admin Categories CRUD
-  app.post('/api/admin/categories', requireAdmin, (req: Request, res: Response) => {
+  app.post('/api/admin/categories', requireAdmin, async (req: Request, res: Response) => {
     const store = readStore();
     const name = cleanString(req.body?.name, 80);
     const description = cleanString(req.body?.description, 320);
@@ -486,10 +500,11 @@ async function startServer(): Promise<void> {
 
     store.categories.push(category);
     writeStore(store);
+    await flushCloudSync();
     res.status(201).json(category);
   });
 
-  app.put('/api/admin/categories/:id', requireAdmin, (req: Request, res: Response) => {
+  app.put('/api/admin/categories/:id', requireAdmin, async (req: Request, res: Response) => {
     const store = readStore();
     const idx = store.categories.findIndex((c) => c.id === req.params.id);
     if (idx === -1) {
@@ -520,10 +535,11 @@ async function startServer(): Promise<void> {
 
     store.categories[idx] = updated;
     writeStore(store);
+    await flushCloudSync();
     res.json(updated);
   });
 
-  app.delete('/api/admin/categories/:id', requireAdmin, (req: Request, res: Response) => {
+  app.delete('/api/admin/categories/:id', requireAdmin, async (req: Request, res: Response) => {
     const store = readStore();
     const idx = store.categories.findIndex((c) => c.id === req.params.id);
     if (idx === -1) {
@@ -539,11 +555,12 @@ async function startServer(): Promise<void> {
     }
     store.categories.splice(idx, 1);
     writeStore(store);
+    await flushCloudSync();
     res.json({ ok: true });
   });
 
   // Admin Settings
-  app.put('/api/admin/settings', requireAdmin, (req: Request, res: Response) => {
+  app.put('/api/admin/settings', requireAdmin, async (req: Request, res: Response) => {
     const store = readStore();
     const incoming = req.body as Partial<ShopSettings>;
     const qrBaseUrl = cleanString(incoming.qrBaseUrl ?? store.settings.qrBaseUrl, 300);
@@ -598,11 +615,12 @@ async function startServer(): Promise<void> {
 
     store.settings = nextSettings;
     writeStore(store);
+    await flushCloudSync();
     res.json(nextSettings);
   });
 
   // Admin Daily Gold & Silver Rates Update
-  app.put('/api/admin/rates', requireAdmin, (req: Request, res: Response) => {
+  app.put('/api/admin/rates', requireAdmin, async (req: Request, res: Response) => {
     const store = readStore();
     const body = req.body as Record<string, unknown>;
     const nextRates = {
@@ -616,6 +634,7 @@ async function startServer(): Promise<void> {
       dailyRates: nextRates,
     };
     writeStore(store);
+    await flushCloudSync();
     res.json(nextRates);
   });
 
@@ -671,7 +690,7 @@ async function startServer(): Promise<void> {
     }
   });
 
-  app.post('/api/admin/restore', requireAdmin, (req: Request, res: Response) => {
+  app.post('/api/admin/restore', requireAdmin, async (req: Request, res: Response) => {
     const body = req.body as {
       categories?: unknown;
       products?: unknown;
@@ -762,6 +781,7 @@ async function startServer(): Promise<void> {
       dailyRates: store.settings.dailyRates,
     };
     writeStore(store);
+    await flushCloudSync();
     res.json({
       categoriesCount: validatedCategories.length,
       productsCount: validatedProducts.length,

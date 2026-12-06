@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Category, DailyRates, Product, ShopSettings } from '../src/types.ts';
+import { initCloudStoreIfConfigured, queueCloudStoreSync } from './cloudSync.ts';
 
 export interface AdminAuthRecord {
   salt: string;
@@ -387,11 +388,25 @@ export function readStore(): StoreData {
   };
 }
 
+let pendingCloudSync: Promise<void> = Promise.resolve();
+
+export async function initializeStore(): Promise<void> {
+  ensureDirs();
+  await initCloudStoreIfConfigured(STORE_FILE, UPLOADS_DIR);
+  readStore();
+}
+
+export async function flushCloudSync(): Promise<void> {
+  await pendingCloudSync;
+}
+
 export function writeStore(data: StoreData): void {
   ensureDirs();
+  const jsonText = JSON.stringify(data, null, 2);
   const tmpFile = path.resolve(DATA_DIR, `store.${process.pid}.${Date.now()}.tmp`);
-  fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(tmpFile, jsonText, 'utf8');
   fs.renameSync(tmpFile, STORE_FILE);
+  pendingCloudSync = queueCloudStoreSync(jsonText);
 }
 
 export function hashPassword(password: string): AdminAuthRecord {
