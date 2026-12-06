@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="96" fill="#08080A" />
+  <defs>
+    <linearGradient id="gold" x1="56" y1="48" x2="456" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF2C2" />
+      <stop offset="28%" stop-color="#E6C258" />
+      <stop offset="55%" stop-color="#C8941C" />
+      <stop offset="80%" stop-color="#F4DC8B" />
+      <stop offset="100%" stop-color="#94680A" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#08080A" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="224" fill="url(#glow)" />
+  <circle cx="256" cy="256" r="224" stroke="url(#gold)" stroke-width="10" stroke-opacity="0.88" />
+  <circle cx="256" cy="256" r="200" stroke="url(#gold)" stroke-width="6" stroke-dasharray="14 18" stroke-opacity="0.72" />
+  <circle cx="256" cy="80" r="13" fill="url(#gold)" />
+  <circle cx="154" cy="120" r="10" fill="url(#gold)" />
+  <circle cx="358" cy="120" r="10" fill="url(#gold)" />
+  <circle cx="102" cy="172" r="9" fill="url(#gold)" />
+  <circle cx="410" cy="172" r="9" fill="url(#gold)" />
+  <path
+    d="M256 106L298 182L352 140L332 220L402 188L360 302H152L110 188L180 220L160 140L214 182L256 106Z"
+    fill="url(#gold)"
+    fill-opacity="0.14"
+    stroke="url(#gold)"
+    stroke-width="12"
+    stroke-linejoin="round"
+  />
+  <path d="M146 330H366" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" />
+  <path d="M178 356H334" stroke="url(#gold)" stroke-width="8" stroke-linecap="round" stroke-opacity="0.75" />
+  <path
+    d="M256 178L300 236L256 286L212 236L256 178Z"
+    fill="url(#gold)"
+    fill-opacity="0.34"
+    stroke="url(#gold)"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M256 386C240 386 228 398 224 410C238 415 248 422 256 428C264 422 274 415 288 410C284 398 272 386 256 386Z"
+    fill="url(#gold)"
+    fill-opacity="0.78"
+  />
+</svg>

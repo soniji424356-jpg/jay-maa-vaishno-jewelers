@@ -1,0 +1,6 @@
+{
+  "name": "JAY MAA VAISHNO JEWELER’S",
+  "description": "Royal luxury jewellery showroom catalogue for JAY MAA VAISHNO JEWELER’S featuring Gold, Silver, Diamond, Artificial, Payal, Rings, Necklaces, Earrings, Bangles, and Mangalsutra collections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
